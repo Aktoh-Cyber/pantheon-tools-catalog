@@ -1,0 +1,44 @@
+# interpreter-audit capability declaration.
+# Consumed by .github/workflows/{wasm-publish,manifest-backfill}.yml to build the
+# ToolManifest sidecar's declared_capabilities (synapse #185/#190). Schema matches
+# synapse-proto/src/manifest/tool_toml.rs. Caps cross-checked against tools/interpreter-audit/src
+# (+ wit/ host imports); the tool source is the source of truth.
+[tool]
+name = "interpreter-audit"
+version = "0.1.0"
+language = "rust"
+
+[tool.capabilities]
+network_mode = "none"
+mounts = []
+# Read-only. The fs calls read nothing unless the caller also grants
+# capabilities.fs_roots (a runtime parameter the manifest cannot know).
+host_apis = ["inventory.os-info", "fs.read-file", "fs.stat", "fs.list-dir"]
+
+# Surfaced verbatim by synapse.tool_spec (manifest.metadata). Keep in step with src/main.rs.
+[tool.metadata]
+summary = "Find what on the node is configured to run an interpreter (default python3) and whether running it triggers an OS install prompt. Use when a user reports an unexpected \"python3 needs to be installed\" message. Static evidence only: start-up items, shell profiles, browser helpers, assistant tool servers, app bundles, install history."
+invoke_hint = "Grant capabilities.fs_roots or every check comes back denied. macOS: [\"/Users\",\"/Applications\",\"/Library\",\"/usr/bin\",\"/usr/local/bin\",\"/opt/homebrew/bin\",\"/etc\",\"/var/log\"]. Linux: [\"/home\",\"/etc\",\"/usr/bin\",\"/usr/local/bin\",\"/bin\",\"/snap/bin\",\"/usr/local/lib/systemd\",\"/var/spool/cron\"]. Windows: [\"C:\\\\Users\",\"C:\\\\Program Files\",\"C:\\\\Windows\\\\System32\\\\Tasks\",\"C:\\\\ProgramData\\\\Microsoft\\\\Windows\\\\Start Menu\"]. The result's coverage.grant_fs_roots repeats the list for the node's OS; summary.complete=false means part of the audit was refused. It reads only fixed locations under those roots, never Desktop, Documents or Downloads."
+
+[tool.metadata.args_schema]
+type = "object"
+additionalProperties = false
+
+[tool.metadata.args_schema.properties.command]
+type = "string"
+description = "Bare program name to look for. Default `python3`."
+
+[tool.metadata.args_schema.properties.users]
+type = "array"
+description = "Account names whose home directories to check. Default: every home directory found."
+
+[tool.metadata.args_schema.properties.users.items]
+type = "string"
+
+[tool.metadata.args_schema.properties.recent_days]
+type = "integer"
+description = "Window for `recently_changed`. Default 14."
+
+[tool.metadata.args_schema.properties.max_entries]
+type = "integer"
+description = "Directory-walk budget. Default 150000."

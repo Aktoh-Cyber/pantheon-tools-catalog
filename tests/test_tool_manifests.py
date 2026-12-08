@@ -64,7 +64,7 @@ def test_every_wasm_tool_has_a_tool_toml() -> None:
     assert not missing, f"WASM tools missing tool.toml: {missing}"
     # Regression guard: the current catalog is 33 WASM tools (socket-inventory
     # joined in v0.3.0).
-    assert len(TOOL_TOMLS) == 33
+    assert len(TOOL_TOMLS) == 34
     assert len(TOOL_TOMLS) == len(WASM_TOOLS)
 
 
