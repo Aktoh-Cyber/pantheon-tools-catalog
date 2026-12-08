@@ -1,0 +1,23 @@
+[package]
+name = "interpreter-check"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "Apache-2.0"
+description = "Synapse v2 tool: report whether running an interpreter (default python3) would trigger an OS install prompt, and where it resolves (read-only host fs)."
+
+[[bin]]
+name = "interpreter-check"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = "1"
+wit-bindgen = "0.41"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = "symbols"
+
+[workspace]

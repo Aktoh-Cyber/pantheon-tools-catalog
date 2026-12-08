@@ -1,0 +1,44 @@
+# install-history capability declaration.
+# Consumed by .github/workflows/{wasm-publish,manifest-backfill}.yml to build the
+# ToolManifest sidecar's declared_capabilities (synapse #185/#190). Schema matches
+# synapse-proto/src/manifest/tool_toml.rs. Caps cross-checked against tools/install-history/src
+# and tools/_hostscan (shared host seam + wit/ host imports); the source is the source of truth.
+[tool]
+name = "install-history"
+version = "0.1.0"
+language = "rust"
+
+[tool.capabilities]
+network_mode = "none"
+mounts = []
+# Read-only. The fs calls read nothing unless the caller also grants
+# capabilities.fs_roots (a runtime parameter the manifest cannot know).
+host_apis = ["inventory.os-info", "fs.read-file", "fs.stat", "fs.list-dir"]
+
+# Surfaced verbatim by synapse.tool_spec (manifest.metadata). Keep in step with src/main.rs.
+[tool.metadata]
+summary = "What was installed on this node and when, newest first: the macOS installer record (OS updates, App Store, packages, Command Line Tools), dpkg.log on Debian/Ubuntu, dnf.rpm.log on RHEL. Filter with `since_days` and `match`. `package-inventory` gives the current state; this gives the timeline."
+invoke_hint = "Grant capabilities.fs_roots or every read comes back denied. macOS: [\"/Library/Receipts\"]. Linux: [\"/var/log\"]. The result's coverage.grant_fs_roots repeats the list for the node's OS. summary.complete=false means something was refused or unreadable: read coverage.denied and coverage.errors before calling the result clean. Not supported on Windows."
+
+[tool.metadata.args_schema]
+type = "object"
+additionalProperties = false
+
+[tool.metadata.args_schema.properties.match]
+type = "array"
+description = "Case-insensitive terms. Only items containing one are returned; `matched` names it. Omit to list everything."
+
+[tool.metadata.args_schema.properties.match.items]
+type = "string"
+
+[tool.metadata.args_schema.properties.since_days]
+type = "integer"
+description = "Only entries from the last N days. Default: no window."
+
+[tool.metadata.args_schema.properties.limit]
+type = "integer"
+description = "Items per call. Default 50; the result is also trimmed to fit the node's output cap."
+
+[tool.metadata.args_schema.properties.offset]
+type = "integer"
+description = "Start index for paging; pass the previous `summary.next_offset`."

@@ -1,0 +1,23 @@
+[package]
+name = "mcp-server-inventory"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "Apache-2.0"
+description = "Synapse v2 tool: list the MCP tool servers configured for AI assistants and the command each one launches (read-only host fs)."
+
+[[bin]]
+name = "mcp-server-inventory"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = "1"
+wit-bindgen = "0.41"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = "symbols"
+
+[workspace]

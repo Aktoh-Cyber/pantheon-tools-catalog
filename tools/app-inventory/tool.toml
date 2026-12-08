@@ -1,0 +1,73 @@
+# app-inventory capability declaration.
+# Consumed by .github/workflows/{wasm-publish,manifest-backfill}.yml to build the
+# ToolManifest sidecar's declared_capabilities (synapse #185/#190). Schema matches
+# synapse-proto/src/manifest/tool_toml.rs. Caps cross-checked against tools/app-inventory/src
+# and tools/_hostscan (shared host seam + wit/ host imports); the source is the source of truth.
+[tool]
+name = "app-inventory"
+version = "0.1.0"
+language = "rust"
+
+[tool.capabilities]
+network_mode = "none"
+mounts = []
+# Read-only. The fs calls read nothing unless the caller also grants
+# capabilities.fs_roots (a runtime parameter the manifest cannot know).
+host_apis = ["inventory.os-info", "fs.read-file", "fs.stat", "fs.list-dir"]
+
+# Surfaced verbatim by synapse.tool_spec (manifest.metadata). Keep in step with src/main.rs.
+[tool.metadata]
+summary = "Which applications are installed: macOS app bundles with bundle id and version, Linux desktop entries, Windows program folders. Optional content scan of macOS bundles: count files by extension (`count_extensions`) and report bundled runtimes (`runtime_names`)."
+invoke_hint = "Grant capabilities.fs_roots or every read comes back denied. macOS: [\"/Applications\", \"/Users\"]. Linux: [\"/usr/share/applications\", \"/usr/local/share/applications\", \"/var/lib/flatpak/exports/share/applications\", \"/var/lib/snapd/desktop/applications\", \"/home\"]. Windows: [\"C:\\\\Program Files\", \"C:\\\\Program Files (x86)\", \"C:\\\\Users\"]. The result's coverage.grant_fs_roots repeats the list for the node's OS. summary.complete=false means something was refused or unreadable: read coverage.denied and coverage.errors before calling the result clean."
+
+[tool.metadata.args_schema]
+type = "object"
+additionalProperties = false
+
+[tool.metadata.args_schema.properties.match]
+type = "array"
+description = "Case-insensitive terms. Only items containing one are returned; `matched` names it. Omit to list everything."
+
+[tool.metadata.args_schema.properties.match.items]
+type = "string"
+
+[tool.metadata.args_schema.properties.users]
+type = "array"
+description = "Account names whose home directories to read. Default: every home directory found."
+
+[tool.metadata.args_schema.properties.users.items]
+type = "string"
+
+[tool.metadata.args_schema.properties.recent_days]
+type = "integer"
+description = "Window for `recently_changed`. Default 14."
+
+[tool.metadata.args_schema.properties.limit]
+type = "integer"
+description = "Items per call. Default 150; the result is also trimmed to fit the node's output cap."
+
+[tool.metadata.args_schema.properties.offset]
+type = "integer"
+description = "Start index for paging; pass the previous `summary.next_offset`."
+
+[tool.metadata.args_schema.properties.count_extensions]
+type = "array"
+description = "macOS: file extensions to count inside each bundle, e.g. [\"py\"]. Up to 8."
+
+[tool.metadata.args_schema.properties.count_extensions.items]
+type = "string"
+
+[tool.metadata.args_schema.properties.runtime_names]
+type = "array"
+description = "macOS: file or folder names to look for inside each bundle, e.g. [\"python3\",\"Python.framework\"]. Up to 8."
+
+[tool.metadata.args_schema.properties.runtime_names.items]
+type = "string"
+
+[tool.metadata.args_schema.properties.only_with_files]
+type = "boolean"
+description = "With `count_extensions`: return only apps that contain at least one such file. Default false."
+
+[tool.metadata.args_schema.properties.max_entries]
+type = "integer"
+description = "Directory-walk budget for the content scan. Default 150000."

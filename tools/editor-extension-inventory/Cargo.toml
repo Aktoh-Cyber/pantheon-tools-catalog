@@ -1,13 +1,13 @@
 [package]
-name = "interpreter-audit"
+name = "editor-extension-inventory"
 version = "0.1.0"
 edition = "2021"
 publish = false
 license = "Apache-2.0"
-description = "Synapse v2 tool: find what on an endpoint is configured to run an interpreter (default python3) and whether running it triggers an install prompt (read-only host fs)."
+description = "Synapse v2 tool: list installed editor extensions (VS Code family) per user (read-only host fs)."
 
 [[bin]]
-name = "interpreter-audit"
+name = "editor-extension-inventory"
 path = "src/main.rs"
 
 [dependencies]

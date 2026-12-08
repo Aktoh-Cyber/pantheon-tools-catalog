@@ -1,9 +1,0 @@
-// interpreter-audit: read-only. `inventory.os-info` picks the per-OS path set; the
-// host `fs` interface (bounded by the lease's fs_roots) reads start-up items,
-// profiles, app bundles and the install history. No write or exec surface.
-package pantheon:tools;
-
-world interpreter-audit {
-    import synapse:host/inventory@0.1.0;
-    import synapse:host/fs@0.1.0;
-}
