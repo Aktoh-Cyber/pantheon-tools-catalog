@@ -1,0 +1,17 @@
+# Pins the toolchain that builds every WASM tool in this repo (build.sh, wasm-publish.yml).
+#
+# Do not float on `stable`. Rust 1.100 builds wasm32-wasip2 components against WASI 0.2.12,
+# which import `wasi:cli/exit@0.2.12#exit-with-code`. Synapse nodes up to node-v0.1.18
+# (wasmtime 36, default link options) do not provide it, so every tool built that way fails
+# to load: "component imports instance `wasi:cli/exit@0.2.12` ... `exit-with-code` ...
+# function implementation is missing". Seen on 2026-12-08 with the nine host-inventory
+# tools at 0.1.0. 1.98.1 is the toolchain of the last publish that loads on the fleet
+# (2026-09-29).
+#
+# Raise this only after the oldest node version in the fleet links the newer WASI
+# (wasmtime `LinkOptions::cli_exit_with_code`), and after running a freshly built tool on
+# a real node.
+[toolchain]
+channel = "1.98.1"
+targets = ["wasm32-wasip2"]
+profile = "minimal"

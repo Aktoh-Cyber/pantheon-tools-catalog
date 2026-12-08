@@ -5,7 +5,7 @@
 # and tools/_hostscan (shared host seam + wit/ host imports); the source is the source of truth.
 [tool]
 name = "autostart-inventory"
-version = "0.1.0"
+version = "0.1.1"
 language = "rust"
 
 [tool.capabilities]
