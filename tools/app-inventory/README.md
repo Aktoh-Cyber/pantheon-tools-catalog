@@ -2,6 +2,10 @@
 
 Answers one question: which applications are installed on this node?
 
+On macOS it looks in `/Applications` and each user's `~/Applications`, including bundles up to
+two subfolders down (`Adobe Acrobat DC/`, `Utilities/`). It does not look inside one app for
+another.
+
 Read-only: `inventory.os-info` plus the read-only host `fs` provider, bounded by the lease's
 `fs_roots`. No network, no exec, no writes. Built on the shared core in
 [`tools/_hostscan`](../_hostscan/README.md).

@@ -2,8 +2,9 @@
 //!
 //! One question: which applications are installed on this node?
 //!
-//!   - macOS: app bundles in `/Applications`, `/Applications/Utilities` and each
-//!     user's `~/Applications`, with bundle id and version from `Info.plist`.
+//!   - macOS: app bundles in `/Applications` and each user's `~/Applications`,
+//!     including bundles up to two subfolders down (`Adobe Acrobat DC/`,
+//!     `Utilities/`), with bundle id and version from `Info.plist`.
 //!   - Linux: desktop entries (system, per user, flatpak, snap) with the program
 //!     each one starts.
 //!   - Windows: program folders under `Program Files` and each user's
@@ -32,6 +33,8 @@ use hostscan::{ini_get, plist, Host, Scan, SMALL};
 
 const TOOL: &str = "app-inventory";
 const PER_APP_ENTRIES: usize = 2_500;
+/// How far below an Applications folder to look for bundles (not counting the folder itself).
+const SUBFOLDER_DEPTH: usize = 2;
 
 fn roots(family: &str) -> Vec<&'static str> {
     match family {
@@ -74,10 +77,18 @@ fn walk(s: &mut Scan, dir: &str, depth: usize, c: &mut Content) {
     }
 }
 
+/// App bundles in `dir` and, `depth` levels down, in its plain subfolders: vendors
+/// install into folders such as `/Applications/Adobe Acrobat DC/` and `Utilities/`.
 #[allow(clippy::too_many_arguments)]
-fn bundles(s: &mut Scan, items: &mut Vec<Value>, dir: &str, user: Option<&str>, exts: &[String], runtimes: &[String], only_with_files: bool) {
-    for e in s.list(dir).unwrap_or_default().into_iter().filter(|e| e.is_dir && e.name.ends_with(".app")) {
+fn bundles(s: &mut Scan, items: &mut Vec<Value>, dir: &str, depth: usize, user: Option<&str>, exts: &[String], runtimes: &[String], only_with_files: bool) {
+    for e in s.list(dir).unwrap_or_default().into_iter().filter(|e| e.is_dir) {
         let path = s.join(dir, &e.name);
+        if !e.name.ends_with(".app") {
+            if depth > 0 && !e.is_symlink && !e.name.starts_with('.') {
+                bundles(s, items, &path, depth - 1, user, exts, runtimes, only_with_files);
+            }
+            continue;
+        }
         let info = s.read(&format!("{path}/Contents/Info.plist"), SMALL).and_then(|b| plist(&b)).unwrap_or(Value::Null);
         let name = e.name.trim_end_matches(".app");
         let bundle_id = info["CFBundleIdentifier"].as_str().unwrap_or("");
@@ -133,8 +144,8 @@ fn evaluate(args: &Value, host: &mut dyn Host) -> Result<Value, String> {
     let homes = s.homes();
     let not_covered: &[&str] = match s.family {
         "macos" => {
-            for d in ["/Applications", "/Applications/Utilities"] { bundles(&mut s, &mut items, d, None, &exts, &runtimes, only_with_files); }
-            for (u, h) in &homes { bundles(&mut s, &mut items, &format!("{h}/Applications"), Some(u), &exts, &runtimes, only_with_files); }
+            bundles(&mut s, &mut items, "/Applications", SUBFOLDER_DEPTH, None, &exts, &runtimes, only_with_files);
+            for (u, h) in &homes { bundles(&mut s, &mut items, &format!("{h}/Applications"), SUBFOLDER_DEPTH, Some(u), &exts, &runtimes, only_with_files); }
             &["Apple's built-in apps under /System/Applications", "apps kept outside the Applications folders (Downloads, Desktop)", "command-line software: see package-inventory"]
         }
         "linux" => {
@@ -182,6 +193,25 @@ mod tests {
         assert_eq!(get("Mine")["user"], "jen");
         assert!(get("Safari").get("file_counts").is_none(), "no content scan unless asked");
         assert_eq!(evaluate(&json!({ "match": ["acme"] }), &mut mac()).unwrap()["summary"]["total"], 1);
+    }
+
+    #[test]
+    fn bundles_in_vendor_subfolders_are_found_and_scanned() {
+        let mut h = mac()
+            .file("/Applications/Adobe Acrobat DC/Adobe Acrobat.app/Contents/Info.plist", b"<plist><dict><key>CFBundleIdentifier</key><string>com.adobe.Acrobat.Pro</string></dict></plist>")
+            .file("/Applications/Adobe Acrobat DC/Adobe Acrobat.app/Contents/Resources/up.py", b"print(1)")
+            .file("/Applications/Utilities/Vendor/Tool.app/Contents/Info.plist", b"<plist><dict/></plist>")
+            .file("/Applications/a/b/c/TooDeep.app/Contents/Info.plist", b"<plist><dict/></plist>")
+            .file("/Applications/.hidden/Ghost.app/Contents/Info.plist", b"<plist><dict/></plist>")
+            .file("/Applications/Acme.app/Contents/Helpers/Inner.app/Contents/Info.plist", b"<plist><dict/></plist>");
+        let v = evaluate(&json!({}), &mut h).unwrap();
+        let paths: Vec<&str> = v["items"].as_array().unwrap().iter().map(|i| i["path"].as_str().unwrap()).collect();
+        assert!(paths.contains(&"/Applications/Adobe Acrobat DC/Adobe Acrobat.app"));
+        assert!(paths.contains(&"/Applications/Utilities/Vendor/Tool.app"));
+        assert!(!paths.iter().any(|p| p.contains("TooDeep") || p.contains("Ghost") || p.contains("Inner.app")), "{paths:?}");
+        let v = evaluate(&json!({ "count_extensions": ["py"], "only_with_files": true, "match": ["acrobat"] }), &mut h).unwrap();
+        assert_eq!(v["items"][0]["bundle_id"], "com.adobe.Acrobat.Pro");
+        assert_eq!(v["items"][0]["file_counts"]["py"], 1);
     }
 
     #[test]
