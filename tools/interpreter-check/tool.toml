@@ -1,0 +1,36 @@
+# interpreter-check capability declaration.
+# Consumed by .github/workflows/{wasm-publish,manifest-backfill}.yml to build the
+# ToolManifest sidecar's declared_capabilities (synapse #185/#190). Schema matches
+# synapse-proto/src/manifest/tool_toml.rs. Caps cross-checked against tools/interpreter-check/src
+# and tools/_hostscan (shared host seam + wit/ host imports); the source is the source of truth.
+[tool]
+name = "interpreter-check"
+version = "0.1.0"
+language = "rust"
+
+[tool.capabilities]
+network_mode = "none"
+mounts = []
+# Read-only. The fs calls read nothing unless the caller also grants
+# capabilities.fs_roots (a runtime parameter the manifest cannot know).
+host_apis = ["inventory.os-info", "fs.read-file", "fs.stat", "fs.list-dir"]
+
+# Surfaced verbatim by synapse.tool_spec (manifest.metadata). Keep in step with src/main.rs.
+[tool.metadata]
+summary = "Would running an interpreter (default python3) on this node pop an OS install prompt? Reports `would_prompt` (true/false/null) with the reason, and every install of it found. Does not look for callers: sequence the inventory tools with `match` for that."
+invoke_hint = "Grant capabilities.fs_roots or every read comes back denied. macOS: [\"/usr/bin\", \"/Library/Developer\", \"/Library/Frameworks\", \"/Applications/Xcode.app\", \"/opt/homebrew/bin\", \"/usr/local/bin\", \"/Users\"]. Linux: [\"/usr/bin\", \"/usr/local/bin\", \"/bin\", \"/snap/bin\", \"/home\"]. Windows: [\"C:\\\\Users\", \"C:\\\\Program Files\"]. The result's coverage.grant_fs_roots repeats the list for the node's OS. summary.complete=false means something was refused or unreadable: read coverage.denied and coverage.errors before calling the result clean."
+
+[tool.metadata.args_schema]
+type = "object"
+additionalProperties = false
+
+[tool.metadata.args_schema.properties.command]
+type = "string"
+description = "Bare program name. Default `python3`."
+
+[tool.metadata.args_schema.properties.users]
+type = "array"
+description = "Account names whose home directories to read. Default: every home directory found."
+
+[tool.metadata.args_schema.properties.users.items]
+type = "string"
